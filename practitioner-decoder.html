@@ -5592,7 +5592,7 @@ body:has(#prompt-library-inline-results.haven-eight-chart-active:not([hidden])) 
 .global-age-control{margin:12px 0!important;}
 .global-age-control summary{padding:3px 0;}
 </style>
-<style id="practitioner-style">.pr-session{position:sticky;top:0;z-index:100;background:#14151a;border-bottom:1px solid #d8b56a;padding:12px max(12px,calc((100% - 1200px)/2));box-shadow:0 4px 20px #0008}.pr-session h2{font-size:1rem;color:#f5dfaa;margin:0 0 8px;letter-spacing:.04em}.pr-session form{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.pr-session input[type=text]{flex:1 1 180px;min-width:0;max-width:340px}.pr-session input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:#d8b56a}.pr-session label{font-size:.87rem}.pr-consent{display:flex;gap:7px;align-items:center}.pr-session button{cursor:pointer}.pr-session p{font-size:.82rem;color:#b7b0a0;margin:7px 0 0}.pr-session [hidden]{display:none!important}.pr-session .pr-active{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.pr-session .pr-active strong{color:#f5dfaa}.pr-edition-tag{color:#d8b56a;font-weight:700;letter-spacing:.16em;font-size:.8rem;margin-top:7px}[data-prep-mode="self"],[data-grounding-mode="self"]{display:none!important}.shell[inert]{opacity:.42;pointer-events:none}.pr-session button:focus-visible{outline:2px solid #f5dfaa}.pr-session .pr-error{color:#ffb6ad}@media(max-width:650px){.pr-session{padding:10px}.pr-session form{display:grid;grid-template-columns:1fr}.pr-session input[type=text]{max-width:none;width:100%}.pr-session .pr-active button{padding:8px}.pr-session p{font-size:.75rem}}</style></head>
+<style id="practitioner-style">.pr-session{position:sticky;top:0;z-index:100;background:#14151a;border-bottom:1px solid #d8b56a;padding:12px max(12px,calc((100% - 1200px)/2));box-shadow:0 4px 20px #0008}.pr-session h2{font-size:1rem;color:#f5dfaa;margin:0 0 8px;letter-spacing:.04em}.pr-session form{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.pr-session input[type=text]{flex:1 1 180px;min-width:0;max-width:340px}.pr-session input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:#d8b56a}.pr-session label{font-size:.87rem}.pr-consent{display:flex;gap:7px;align-items:center}.pr-session button{cursor:pointer}.pr-session p{font-size:.82rem;color:#b7b0a0;margin:7px 0 0}.pr-session [hidden]{display:none!important}.pr-session .pr-active{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.pr-session .pr-active strong{color:#f5dfaa}.pr-edition-tag{color:#d8b56a;font-weight:700;letter-spacing:.16em;font-size:.8rem;margin-top:7px}[data-prep-mode="self"],[data-grounding-mode="self"]{display:none!important}.shell[inert]{opacity:.42;pointer-events:none}.pr-session button:focus-visible{outline:2px solid #f5dfaa}.pr-session .pr-error{color:#ffb6ad}@media(max-width:650px){.pr-session{padding:10px}.pr-session form{display:grid;grid-template-columns:1fr}.pr-session input[type=text]{max-width:none;width:100%}.pr-session .pr-active button{padding:8px}.pr-session p{font-size:.75rem}}</style><style id="hoa-record-style">.hoa-record-action{display:block;margin:10px 0 15px;padding:10px 14px;min-height:44px;background:#d8b56a;color:#14151a;border:1px solid #d8b56a;border-radius:8px;font-family:inherit;font-size:.9rem;font-weight:600;line-height:1.4;cursor:pointer}.hoa-record-action:disabled{opacity:.6;cursor:wait}#hoa-record-status{color:#d8b56a;margin:6px 0 0;font-size:.85rem;line-height:1.4}#hoa-record-status:empty{display:none}.hoa-record-fallback[hidden]{display:none!important}</style></head>
 <body>
 <header class="pr-session" id="pr-session"><h2>THE BODY HAVEN DECODER · PRACTITIONER EDITION</h2><form id="pr-start" autocomplete="off"><label for="pr-client">Client name</label><input id="pr-client" type="text" maxlength="80" autocomplete="off" required placeholder="Enter client name"><label class="pr-consent"><input id="pr-consent" type="checkbox" required> Client has consented to this session</label><button class="clear-btn" type="button" id="pr-start-button">Start Client Session</button></form><div class="pr-active" id="pr-active" hidden><span>Working with: <strong id="pr-client-label"></strong></span><button type="button" class="ghost-btn" id="pr-end">End / New Session</button></div><p>Reflective and spiritual practice only; not a diagnostic or medical treatment tool. Session information is not saved by this Decoder.</p><p class="pr-error" id="pr-error" role="alert" hidden></p></header>
 <div class="shell" inert>
@@ -14892,5 +14892,102 @@ function update(){const hide=!(list.hidden||document.body.classList.contains('ha
 back.addEventListener('click',()=>{const nativeBack=root.querySelector('.haven-inplace-clearing-section.active .haven-inplace-return, .haven-inplace-clearing-section.active [data-haven-return]');if(nativeBack)nativeBack.click();if(typeof closePromptLibraryCategory==='function')closePromptLibraryCategory();if(typeof closePromptLibraryIntroduction==='function')closePromptLibraryIntroduction();if(typeof havenEightClose==='function')havenEightClose();if(typeof havenHiddenHome==='function')havenHiddenHome();document.body.classList.remove('haven-hidden-focused');const inline=document.getElementById('prompt-library-inline-results');if(inline){inline.hidden=true;inline.classList.remove('haven-eight-chart-active');}list.hidden=false;const eight=document.getElementById('haven-eight-collection');if(eight)eight.hidden=false;const filter=root.querySelector(':scope > .prompt-scope-filters');const all=filter&&[...filter.querySelectorAll('button')].find(b=>b.textContent.trim()==='Show All');if(all)all.click();update();list.scrollIntoView({block:'start'});});
 new MutationObserver(update).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class']});update();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();new MutationObserver(init).observe(document.body,{childList:true,subtree:true});})();
+</script><script id="hoa-record-bridge">(()=>{
+'use strict';
+if(parent===window)return;
+const shell=document.querySelector('.shell'), head=document.getElementById('pr-session'), field=document.getElementById('pr-client'), end=document.getElementById('pr-end');
+const text=e=>(e?.textContent||'').trim().replace(/\s+/g,' ');
+let context=null,waiting=null,scanTimer=0,sequence=0;
+const buttons=new Map();
+const origin=location.origin;
+const post=data=>parent.postMessage(data,origin==='null'?'*':origin);
+const status=document.createElement('p');status.id='hoa-record-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');head.append(status);
+const action=document.createElement('button');action.type='button';action.className='ghost-btn hoa-record-fallback';action.textContent='Record completed clearing';action.hidden=true;document.getElementById('pr-active').append(action);
+const explanation=head.querySelector('p:not(.pr-error)');
+const tell=msg=>{status.textContent=msg};
+const categories={wounds:'Wound Clearing',traumas:'Trauma Clearing',power:'Power Blocks',core:'Core Blocks',charta:'Universal Chart A',chartb:'Universal Chart B',belief:'Belief Clearing',suppression:'Suppression Clearing',system:'System Clearing',elemental:'Elemental Clearing',stable:'Alignment Check',root:'Root Clearing'};
+function sectionOf(e){return e.closest('[data-section]')||e.closest('[id$="-checkpoint"]')||e.closest('.power-modern-shell')||shell;}
+function category(e){
+ const sec=sectionOf(e),id=sec.dataset.section||sec.id||'';
+ const hint=[e.id,e.closest('#belief-modern-panel')?'belief':'',id].join(' ');
+ const rawKey=(hint.match(/belief|wounds?|traumas?|power|core|charta|chartb|suppression|system|elemental|stable|root/i)||[])[0]?.toLowerCase();const key=rawKey==='wound'?'wounds':rawKey==='trauma'?'traumas':rawKey;
+ return categories[key]||text(sec.querySelector('h2,.section-title,.panel-title'))||id.replaceAll('-',' ')||'Decoder Clearing';
+}
+function visible(e){return !!e?.isConnected&&e.getClientRects().length>0&&!e.closest('[hidden]')&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none';}
+function completeStatement(s){return /^[\s“"'‘]*I\s+(?:remove|release|activate|restore|clear|reset|revoke|cancel|disconnect|dissolve|return|command|withdraw|neutralize|deactivate|reclaim|reconnect|close|open|seal|align|balance|ground|center|anchor|detach|break|cut|resolve|transmute|replace|recover|retrieve|integrate|repair|recalibrate|rebuild|reprogram|realign|reestablish|re-establish|lift|unbind|unhook|unblock|let go)\b/i.test(s)&&!/\[(?:[^\]]*)\]|_{2,}|\b(?:fill in|select a location|enter location)\b/i.test(s)&&!s.endsWith('?')&&s.length<=4000;}
+function actionType(s){return /^[\s“"'‘]*I\s+(?:restore|activate|reset|reconnect|reclaim|return|integrate|repair|recalibrate|rebuild|reprogram|realign|reestablish|re-establish)\b/i.test(s)?'Restoration':'Clearing';}
+function details(el,statement){
+ let sec=sectionOf(el),scope=el.closest('.power-modern-shell,.haven-block-completion,.power-flow-panel,.supp-guided-panel,.checkpoint-split-section')||sec;
+ let title='';
+ for(let p=el;p&&p!==sec.parentElement;p=p.parentElement){
+    const hs=[...p.querySelectorAll('h3')].filter(h=>visible(h)&&(h.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)&&!/^(?:say this|then add|clear statement|restor|removal|to clear|clearing the selected block|find its location)/i.test(text(h)));
+    if(hs.length){title=text(hs.at(-1));break;}
+ }
+ const ageMatch=statement.match(/\b(\d{1,3})[- ]year[- ]old\b/i);
+ let age=ageMatch?ageMatch[1]:'';if(!age&&typeof ageClearingContext!=='undefined'&&Number.isInteger(ageClearingContext))age=String(ageClearingContext);
+ const originMatch=statement.match(/\b(absorbed|inherited|generational|client-held)\b/i);
+ const source=el.closest('haven-source-restore')?.dataset.origin||scope.querySelector('haven-source-restore')?.dataset.origin||'';
+ const sourceName=source==='you'?'Client-held':source;
+ return {category:category(el),title:title.slice(0,300),statement,action:actionType(statement),age,origin:(sourceName||originMatch?.[1]||'').slice(0,100)};
+}
+function candidates(){const out=[];for(const e of shell.querySelectorAll('p,strong,blockquote,li,span,div.haven-block-statement,.age-stage-command-text,.source-restore-result,[id$="-phrase"],[id$="-statement"],[id="supp-removal"]')){
+ if(e.closest('.hoa-record-action')||e.childElementCount&&[...e.children].some(c=>completeStatement(text(c))))continue;
+ const s=text(e);if(completeStatement(s)&&visible(e))out.push(e);
+ }return [...new Set(out)];}
+function requestRecord(data,button){
+ if(!context||!context.token||waiting){tell(waiting?'Please wait for the current record to save.':'No active Headquarters session.');return;}
+ if(shell.inert){tell('Confirm consent and start the Decoder first.');return;}
+ if(!completeStatement(data.statement)){tell('Complete the clearing statement and its selections before recording.');return;}
+ const requestId=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+(++sequence);
+ waiting={requestId,button};if(button)button.disabled=true;
+ tell('Saving completed '+data.action.toLowerCase()+'…');
+ post({type:'hoa-record-clearing',token:context.token,session:context.session,requestId,entry:data});
+ // Do not automatically repeat a request if the page loses connectivity.
+ setTimeout(()=>{if(waiting?.requestId===requestId){if(waiting.button)waiting.button.disabled=false;waiting=null;tell('Save confirmation not received. Return to the session to check the record before trying again.');}},20000);
+}
+function scan(){
+ scanTimer=0;
+ if(!context||shell.inert){for(const b of buttons.values())b.remove();buttons.clear();action.hidden=true;return;}
+ action.hidden=false;
+ const found=new Set(candidates());
+ for(const [el,b] of buttons){if(!found.has(el)||!b.isConnected){b.remove();buttons.delete(el);}}
+ for(const el of found){if(buttons.has(el))continue;
+   let b=document.createElement('button');b.type='button';b.className='hoa-record-action';b.textContent='Record completed '+actionType(text(el)).toLowerCase();
+   b.addEventListener('click',()=>{if(!visible(el))return;const statement=text(el);requestRecord(details(el,statement),b);});
+   el.after(b);buttons.set(el,b);
+ }
+}
+function schedule(){if(!scanTimer)scanTimer=setTimeout(scan,200);}
+const observer=new MutationObserver(records=>{if(records.some(r=>!(r.target.nodeType===1&&r.target.closest('.hoa-record-action'))))schedule();});
+observer.observe(shell,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','style','open','inert']});
+action.addEventListener('click',()=>{
+ const selection=String(window.getSelection()?.toString()||'').trim();
+ if(completeStatement(selection)){let anchor=window.getSelection()?.anchorNode,el=anchor?.nodeType===1?anchor:anchor?.parentElement;if(el&&shell.contains(el)){requestRecord(details(el,selection),action);return;}}
+ const choices=candidates();
+ if(choices.length===1){requestRecord(details(choices[0],text(choices[0])),action);return;}
+ tell(choices.length?'Choose the Record completed button beside the exact statement you performed.':'No complete clearing statement is visible. Finish the chart selections or highlight the exact spoken statement first.');
+ if(choices.length)choices[0].scrollIntoView({block:'center'});
+});
+window.addEventListener('message',e=>{
+ if(e.source!==parent||e.origin!==origin||!e.data)return;
+ const d=e.data;
+ if(d.type==='hoa-clearing-context'){
+    if(!d.token||!d.client)return;
+    if(context?.token===d.token)return;
+    if(!shell.inert){tell('Return to Headquarters and reopen the Decoder to link the active session.');return;}
+    context={token:d.token,session:d.session};
+    field.value=String(d.client).slice(0,80);field.readOnly=true;
+    end.textContent='Return to Client Session';
+    if(explanation)explanation.textContent='Reflective and spiritual practice only. Completed statements you record are saved to your active Headquarters session.';
+    tell('Linked to your active client session. Confirm consent to begin.');schedule();
+ }else if(d.type==='hoa-clearing-ack'&&context&&d.token===context.token&&waiting?.requestId===d.requestId){
+    if(waiting.button)waiting.button.disabled=false;
+    const doneButton=waiting.button;waiting=null;if(d.ok&&doneButton&&doneButton!==action)doneButton.textContent='Recorded · Record again';tell(d.ok?'Saved to client record · '+d.count+' recorded clearing actions':String(d.message||'Could not save. Return to the client session and retry.'));
+ }
+});
+end.addEventListener('click',e=>{if(context){e.stopImmediatePropagation();e.preventDefault();post({type:'hoa-practitioner-return'});}},true);
+document.getElementById('pr-start-button').addEventListener('click',schedule);
+post({type:'hoa-clearing-ready'});
+})();
 </script></body>
 </html>
