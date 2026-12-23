@@ -1458,7 +1458,7 @@ assignment();render();window.addEventListener('hashchange',crystalRoute);crystal
  root.innerHTML=statusMarkup();
  if(view==='list'||view==='ddb'){
  const archived=view==='ddb';
- root.innerHTML+=header(archived?'DDB — Do Not Do Business':'Client Directory',archived?'Client records retained separately. New sessions are disabled until restored.':'A dedicated space for your client profiles and clearing history.',archived?btn('← My Clients','list'):btn('+ New Client','new',true))
+ root.innerHTML+=header(archived?'Do Not Do Business':'Client Directory',archived?'New sessions are disabled until the client is reinstated.':'A dedicated space for your client profiles and clearing history.',archived?btn('← My Clients','list'):btn('+ New Client','new',true))
 
  +(archived?'':stats([[activeClients().length,'Active clients'],[sessions.length,'Completed sessions'],[dur(sessions.reduce((a,s)=>a+s.seconds,0)),'Recorded working time']]))
  +'<div class="cw-search"><label>Search '+(archived?'DDB':'clients')+'<input id="cw-search" placeholder="Search by name" value="'+esc(query)+'"></label></div><div id="cw-client-list">'+clientCards()+'</div>'+(archived?'':'<div class="cw-archive-link"><button type="button" data-cw="ddb">DDB Archive</button></div>');
