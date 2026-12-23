@@ -14922,18 +14922,18 @@ function setNameOptions(d){
  const defaultName=String(d.clearingName||first||full).trim().slice(0,80);
  nameValues=[];nameChoice.textContent='';
  for(const item of options.slice(0,20)){
-   const value=String(item?.value||'').trim().slice(0,80);if(!value)continue;
-   const option=document.createElement('option');option.value=String(nameValues.length);option.textContent=String(item.label||'Name').slice(0,50)+' — '+value;nameValues.push(value);nameChoice.append(option);
+   const value=String(item?.value||'').trim().slice(0,80);if(!value||nameValues.includes(value))continue;
+   const option=document.createElement('option');option.value=String(nameValues.length);option.textContent=value;nameValues.push(value);nameChoice.append(option);
  }
  let chosen=nameValues.indexOf(defaultName);
- if(chosen<0){const option=document.createElement('option');option.value=String(nameValues.length);option.textContent='Preferred clearing name — '+defaultName;chosen=nameValues.length;nameValues.push(defaultName);nameChoice.append(option);}
+ if(chosen<0){const option=document.createElement('option');option.value=String(nameValues.length);option.textContent=defaultName;chosen=nameValues.length;nameValues.push(defaultName);nameChoice.append(option);}
  const other=document.createElement('option');other.value='custom';other.textContent='Use another name…';nameChoice.append(other);nameChoice.value=String(chosen);
  field.readOnly=true;field.hidden=true;document.getElementById('pr-client-field-label').hidden=true;
  nameControls.hidden=false;useName(defaultName);
 }
 if(nameChoice){
  nameChoice.addEventListener('change',()=>{if(nameChoice.value==='custom'){customWrap.hidden=false;customName.value=chosenName;customName.focus();return;}customWrap.hidden=true;useName(nameValues[Number(nameChoice.value)]);});
- applyName.addEventListener('click',()=>{if(useName(customName.value))customName.value=chosenName;});
+ applyName.addEventListener('click',()=>{if(useName(customName.value)){customName.value=chosenName;let i=nameValues.indexOf(chosenName);if(i<0){i=nameValues.length;nameValues.push(chosenName);const option=document.createElement('option');option.value=String(i);option.textContent=chosenName;nameChoice.append(option);}nameChoice.value=String(i);customWrap.hidden=true;}});
  customName.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyName.click();}});
 }
 function lockNameControls(locked){if(nameChoice){nameChoice.disabled=locked;customName.disabled=locked;applyName.disabled=locked;}}
