@@ -14902,7 +14902,6 @@ const buttons=new Map();
 const origin=location.origin;
 const post=data=>parent.postMessage(data,origin==='null'?'*':origin);
 const status=document.createElement('p');status.id='hoa-record-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');head.append(status);
-const action=document.createElement('button');action.type='button';action.className='ghost-btn hoa-record-fallback';action.textContent='Record completed clearing';action.hidden=true;document.getElementById('pr-active').append(action);
 const explanation=head.querySelector('p:not(.pr-error)');
 const tell=msg=>{status.textContent=msg};
 const categories={wounds:'Wound Clearing',traumas:'Trauma Clearing',power:'Power Blocks',core:'Core Blocks',charta:'Universal Chart A',chartb:'Universal Chart B',belief:'Belief Clearing',suppression:'Suppression Clearing',system:'System Clearing',elemental:'Elemental Clearing',stable:'Alignment Check',root:'Root Clearing'};
@@ -14937,37 +14936,78 @@ function candidates(){const out=[];for(const e of shell.querySelectorAll('p,stro
 function requestRecord(data,button){
  if(!context||!context.token||waiting){tell(waiting?'Please wait for the current record to save.':'No active Headquarters session.');return;}
  if(shell.inert){tell('Confirm consent and start the Decoder first.');return;}
- if(!completeStatement(data.statement)){tell('Complete the clearing statement and its selections before recording.');return;}
+ if(!data.statement.split('\n').every(completeStatement)||data.statement.length>4000){tell('Complete the clearing statement and its selections before recording.');return;}
  const requestId=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+(++sequence);
  waiting={requestId,button};if(button)button.disabled=true;
- tell('Saving completed '+data.action.toLowerCase()+'…');
+ tell('Saving completed clearing…');
  post({type:'hoa-record-clearing',token:context.token,session:context.session,requestId,entry:data});
  // Do not automatically repeat a request if the page loses connectivity.
  setTimeout(()=>{if(waiting?.requestId===requestId){if(waiting.button)waiting.button.disabled=false;waiting=null;tell('Save confirmation not received. Return to the session to check the record before trying again.');}},20000);
 }
+// A spoken removal and its corresponding restoration are one record.
+// Scope grouping to the actual generated clearing card, never the entire chart.
+function groups(){
+ const grouped=new Map();
+ for(const el of candidates()){
+   const pair=el.closest('.power-modern-pair');
+   // Plain code pairs above the guided workflow are reference material only.
+   if(pair&&!pair.querySelector('haven-source-restore'))continue;
+   const card=el.closest('.power-flow-script')||pair||el;
+   if(!grouped.has(card))grouped.set(card,[]);
+   grouped.get(card).push(el);
+ }
+ const readyGroups=new Map();
+ for(const [card,els] of grouped){
+   const source=card.querySelector('haven-source-restore');
+   if(source){
+      const controls=source.querySelector('.source-restore-controls');
+      if(controls){
+         const choices=[...controls.querySelectorAll('button')];
+         const result=controls.querySelector('.source-restore-result');
+         if(choices[0]&&!choices[0].disabled){
+            const yes=choices[0].getAttribute('aria-pressed')==='true';
+            const no=choices[1]?.getAttribute('aria-pressed')==='true';
+            if(!yes&&!no)continue;
+            if(yes&&(!visible(result)||!completeStatement(text(result))))continue;
+         }
+      }else{
+         // A client-held paired restore code must be complete before saving.
+         const expected=source.querySelector('p,strong');
+         if(expected&&visible(expected)&&!completeStatement(text(expected))&&/I activate|I restore/i.test(text(expected)))continue;
+      }
+   }
+   const unique=[...new Map(els.map(el=>[text(el),el])).values()];
+   const statement=unique.map(text).join('\n');
+   if(!statement||statement.length>4000)continue;
+   const primary=unique.find(el=>actionType(text(el))==='Clearing')||unique[0];
+   const data=details(primary,text(primary));
+   data.statement=statement;
+   // A pair is one clearing; a standalone restore remains a restoration.
+   readyGroups.set(card,{data,signature:statement,container:card!==unique[0]});
+ }
+ return readyGroups;
+}
 function scan(){
  scanTimer=0;
- if(!context||shell.inert){for(const b of buttons.values())b.remove();buttons.clear();action.hidden=true;return;}
- action.hidden=false;
- const found=new Set(candidates());
- for(const [el,b] of buttons){if(!found.has(el)||!b.isConnected){b.remove();buttons.delete(el);}}
- for(const el of found){if(buttons.has(el))continue;
-   let b=document.createElement('button');b.type='button';b.className='hoa-record-action';b.textContent='Record completed '+actionType(text(el)).toLowerCase();
-   b.addEventListener('click',()=>{if(!visible(el))return;const statement=text(el);requestRecord(details(el,statement),b);});
-   el.after(b);buttons.set(el,b);
+ const found=context&&!shell.inert?groups():new Map();
+ for(const [card,record] of buttons){
+    if(!found.has(card)||!record.button.isConnected){record.button.remove();buttons.delete(card);}
+ }
+ for(const [card,group] of found){
+    const old=buttons.get(card);
+    if(old){
+      if(old.signature!==group.signature){old.signature=group.signature;if(waiting?.button!==old.button)old.button.textContent='Record Completed Clearing';}
+      continue;
+    }
+    const b=document.createElement('button');b.type='button';b.className='hoa-record-action';b.textContent='Record Completed Clearing';
+    b.addEventListener('click',()=>{const current=groups().get(card);if(current)requestRecord(current.data,b);else tell('Complete the clearing selections before recording.');});
+    if(group.container)card.append(b);else card.after(b);
+    buttons.set(card,{button:b,signature:group.signature});
  }
 }
 function schedule(){if(!scanTimer)scanTimer=setTimeout(scan,200);}
 const observer=new MutationObserver(records=>{if(records.some(r=>!(r.target.nodeType===1&&r.target.closest('.hoa-record-action'))))schedule();});
 observer.observe(shell,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','hidden','style','open','inert']});
-action.addEventListener('click',()=>{
- const selection=String(window.getSelection()?.toString()||'').trim();
- if(completeStatement(selection)){let anchor=window.getSelection()?.anchorNode,el=anchor?.nodeType===1?anchor:anchor?.parentElement;if(el&&shell.contains(el)){requestRecord(details(el,selection),action);return;}}
- const choices=candidates();
- if(choices.length===1){requestRecord(details(choices[0],text(choices[0])),action);return;}
- tell(choices.length?'Choose the Record completed button beside the exact statement you performed.':'No complete clearing statement is visible. Finish the chart selections or highlight the exact spoken statement first.');
- if(choices.length)choices[0].scrollIntoView({block:'center'});
-});
 window.addEventListener('message',e=>{
  if(e.source!==parent||e.origin!==origin||!e.data)return;
  const d=e.data;
@@ -14982,7 +15022,7 @@ window.addEventListener('message',e=>{
     tell('Linked to your active client session. Confirm consent to begin.');schedule();
  }else if(d.type==='hoa-clearing-ack'&&context&&d.token===context.token&&waiting?.requestId===d.requestId){
     if(waiting.button)waiting.button.disabled=false;
-    const doneButton=waiting.button;waiting=null;if(d.ok&&doneButton&&doneButton!==action)doneButton.textContent='Recorded · Record again';tell(d.ok?'Saved to client record · '+d.count+' recorded clearing actions':String(d.message||'Could not save. Return to the client session and retry.'));
+    const doneButton=waiting.button;waiting=null;if(d.ok&&doneButton)doneButton.textContent='Recorded · Record again';tell(d.ok?'Saved to client record · '+d.count+' recorded clearings':String(d.message||'Could not save. Return to the client session and retry.'));
  }
 });
 end.addEventListener('click',e=>{if(context){e.stopImmediatePropagation();e.preventDefault();post({type:'hoa-practitioner-return'});}},true);
