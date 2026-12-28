@@ -1469,14 +1469,16 @@ assignment();render();window.addEventListener('hashchange',crystalRoute);crystal
  function statusMarkup(){return '<div class="cw-account"><span role="status" data-cw-save-status>'+esc(saveText())+'</span><div>'+btn('Retry Save','retry-save')+btn('Sign Out','signout')+'</div></div>';}
  function saveText(){return saving?'Saving…':saveError?saveError:dirty?'Unsaved changes':'All changes saved';}
  function updateStatus(){for(const shell of [...shells,...(login?[document.getElementById('hq-mast-status')]:[])]){for(const el of shell.querySelectorAll('[data-cw-save-status]'))el.textContent=saveText();for(const el of shell.querySelectorAll('[data-cw="retry-save"]'))el.hidden=!saveError;}}
- let registrationMode=false;
+ let registrationMode=false, approvalUser=null;
+ const reviewToken=location.hash.startsWith('#hoa-review=')?location.hash.slice(12):'';
  function lockView(msg=''){let msgBlock=msg?'<p role="alert" class="cw-hint">'+esc(msg)+'</p>':'';let setup=!db;let content=setup?'<h2>Client workspace setup</h2><p>Database connection is not configured. Client records are unavailable until setup is complete.</p>':loading?'<h2>Opening your client workspace…</h2>':'<h2>Practitioner Sign In</h2><p>Sign in to access your private client records.</p><form data-cw-form="signin"><div class="cw-grid">'+field('Email','email','','email')+'<label class="cw-field">Password<input name="password" type="password" required autocomplete="current-password"></label></div><button type="submit" class="cw-btn cw-primary">Sign In</button></form><p><button type="button" class="cw-btn" data-hq-register="open">Create an Account</button></p>';if(db&&!loading&&registrationMode)content='<h2>Create an Account</h2><p>Register for your private practitioner workspace. Access requires approval.</p><form data-cw-form="register"><div class="cw-grid">'+field('First Name','firstName','','text',true)+field('Last Name','lastName','','text',true)+field('Email','email','','email',true)+field('Phone Number','phone','','tel',true)+'<label class="cw-field">Password<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><label class="cw-field">Confirm Password<input name="confirm" type="password" minlength="8" required autocomplete="new-password"></label></div><button type="submit" class="cw-btn cw-primary">Create Account</button></form><p><button type="button" class="cw-btn" data-hq-register="close">Back to Sign In</button></p>';for(const shell of shells)shell.innerHTML=box('',content+msgBlock);hideAccount();if(login)login.innerHTML='<div class="hq-login-card"><div class="hq-login-brand">THE HAVEN OF ALIGNMENT</div>'+content.replace('Practitioner Sign In','Practitioner Headquarters').replace('Sign in to access your private client records.','Sign in to your private practitioner workspace.')+msgBlock+'</div>';}
  function clearData(){decoderLink=null;generation++;ready=false;owner=null;personal={};accountEmail='';editingAppointment=null;clients=[];sessions=[];active=null;selected=0;detail=0;view='list';dirty=false;saving=false;saveError='';draft=null;query='';filter='';clearTimeout(saveTimer);}
- async function openWorkspace(user){
+ async function openWorkspace(user,registrationDetails=null){
    const myGen=++generation; loading=true;lockView();
    try {
      const allowed=await db.from('hoa_practitioners').select('user_id').eq('user_id',user.id).maybeSingle();
-     if(allowed.error||!allowed.data)throw Error('This account is not authorized for the client workspace.');
+     if(allowed.error)throw Error('Unable to check practitioner access. Please try again.');
+     if(!allowed.data){loading=false;await requestApproval(user,registrationDetails);return;}
      let result=await db.from('hoa_client_workspaces').select('revision,state').eq('owner_id',user.id).maybeSingle();
      if(result.error)throw Error('The client database is not available. Confirm the setup SQL was run.');
      if(!result.data){
@@ -1487,7 +1489,14 @@ assignment();render();window.addEventListener('hashchange',crystalRoute);crystal
      const r=result.data;if(!r.state||!Array.isArray(r.state.clients)||!Array.isArray(r.state.sessions))throw Error('Unable to read your workspace.');
      owner=user.id; accountEmail=user.email||''; personal=r.state.personal&&typeof r.state.personal==='object'&&!Array.isArray(r.state.personal)?r.state.personal:{}; revision=r.revision; clients=r.state.clients;sessions=r.state.sessions;active=r.state.active||null;
      if(active){selected=active.client;view='active';}else{selected=0;view='list';}
-     ready=true;loading=false;dirty=false;saveError='';if(!personal.profile&&user.user_metadata?.full_name){personal.profile={fullName:String(user.user_metadata.full_name).slice(0,300),phone:String(user.user_metadata.phone||'').slice(0,80)};markDirty();}render();showAccount();
+     ready=true;loading=false;dirty=false;saveError='';
+     if(!personal.profile){
+       const profile=await db.from('hoa_approval_requests').select('full_name,phone').eq('user_id',user.id).maybeSingle();
+       if(myGen!==generation)return;
+       const n=profile.data?.full_name||user.user_metadata?.full_name||'',p=profile.data?.phone||user.user_metadata?.phone||'';
+       if(n){personal.profile={fullName:String(n).slice(0,300),phone:String(p).slice(0,80)};markDirty();}
+     }
+     render();showAccount();
    }catch(e){if(myGen!==generation)return;loading=false;clearData();await db.auth.signOut({scope:'local'});lockView(e.message);}
  }
  function markDirty(){if(!ready)return;dirty=true;saveError='';updateStatus();clearTimeout(saveTimer);saveTimer=setTimeout(flushSave,700);}
@@ -1507,20 +1516,65 @@ assignment();render();window.addEventListener('hashchange',crystalRoute);crystal
    return !dirty;
  }
  document.addEventListener('click',e=>{const b=e.target.closest('[data-hq-register]');if(b&&!loading&&!ready){registrationMode=b.dataset.hqRegister==='open';lockView();}});
+ async function approvalCall(action,details={},needsAuth=false){
+   const headers={'Content-Type':'application/json','apikey':HOA_PUBLIC_KEY};
+   if(needsAuth){const {data}=await db.auth.getSession();if(!data.session)throw Error('Sign in again to request access.');headers.Authorization='Bearer '+data.session.access_token;}
+   const response=await fetch(HOA_URL+'/functions/v1/hoa-approval',{method:'POST',headers,body:JSON.stringify({action,...details})});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw Error(result.error||'Approval service is unavailable. Please try again.');
+   return result;
+ }
+ async function requestApproval(user,details=null){
+   approvalUser=user;registrationMode=false;loading=true;lockView();
+   const fullName=details?.fullName||user.user_metadata?.full_name||'',phone=details?.phone||user.user_metadata?.phone||'';
+   try{
+     const result=await approvalCall('request',{fullName,phone},true);
+     loading=false;
+     if(result.status==='details_required'){
+       hideAccount();login.innerHTML='<div class="hq-login-card"><div class="hq-login-brand">THE HAVEN OF ALIGNMENT</div><h2>Request Practitioner Access</h2><p>You already have a verified account. Complete your practitioner access request.</p><form data-cw-form="approval-request"><div class="cw-grid">'+field('Full Name','fullName',fullName,'text',true)+field('Phone Number','phone',phone,'tel',true)+'</div><button type="submit" class="cw-btn cw-primary">Submit Access Request</button></form><p><button type="button" class="cw-btn" data-hq-approval="cancel">Back to Sign In</button></p></div>';return;
+     }
+     approvalUser=null;await db.auth.signOut({scope:'local'});
+     lockView(result.status==='pending'?'Your access request has been emailed to Headquarters. You will receive an email when your request is approved or declined.':result.status==='declined'?'Your practitioner access request has been declined. Contact HOA@kailanewyork.com for assistance.':'Your practitioner access is approved. Please sign in again.');
+   }catch(e){loading=false;approvalUser=null;await db.auth.signOut({scope:'local'}).catch(()=>{});lockView('Access request was not confirmed. '+e.message+' Sign in again to retry.');}
+ }
  async function registerAccount(formElement){
    if(!db||loading||ready)return;
    const d=Object.fromEntries(new FormData(formElement));
    const first=String(d.firstName||'').trim(),last=String(d.lastName||'').trim(),phone=String(d.phone||'').trim(),email=String(d.email||'').trim();
    const status=document.createElement('p');status.setAttribute('role','alert');formElement.append(status);
    if(!first||!last||!phone||!email||String(d.password||'').length<8||d.password!==d.confirm){status.textContent='Complete all fields and enter matching passwords of at least 8 characters.';return;}
+   const details={fullName:(first+' '+last).slice(0,300),phone:phone.slice(0,80)};
    loading=true;const submit=formElement.querySelector('[type=submit]');submit.disabled=true;
    try{
-     const result=await db.auth.signUp({email,password:d.password,options:{data:{full_name:(first+' '+last).slice(0,300),phone:phone.slice(0,80)}}});
+     let result=await db.auth.signInWithPassword({email,password:d.password});
+     if(!result.error&&result.data.session){registrationMode=false;await openWorkspace(result.data.user,details);return;}
+     result=await db.auth.signUp({email,password:d.password,options:{emailRedirectTo:'https://www.practitionerheadquarters.com/',data:{full_name:details.fullName,phone:details.phone}}});
      if(result.error)throw result.error;
-     if(result.data.session)await db.auth.signOut({scope:'local'});
-     registrationMode=false;loading=false;lockView('Registration submitted. Check your email for a confirmation message if required. Practitioner access requires approval before signing in.');
+     if(result.data.session){registrationMode=false;await openWorkspace(result.data.user,details);return;}
+     registrationMode=false;loading=false;lockView('Check your email to verify your account, then sign in to submit your practitioner access request. If you already have an account, sign in using your existing password.');
    }catch(e){loading=false;submit.disabled=false;status.textContent=e.message||'Registration could not be completed. Try again.';}
  }
+ async function showApprovalReview(){
+   hideAccount();
+   const card=html=>login.innerHTML='<div class="hq-login-card"><div class="hq-login-brand">THE HAVEN OF ALIGNMENT</div><h2>Practitioner Access Request</h2>'+html+'</div>';
+   card('<p>Loading access request…</p>');
+   try{
+     const r=await approvalCall('review',{token:reviewToken});
+     const details='<p><strong>Name:</strong> '+esc(r.fullName)+'</p><p><strong>Email:</strong> '+esc(r.email)+'</p><p><strong>Phone:</strong> '+esc(r.phone)+'</p>';
+     if(r.status!=='pending'){card(details+'<p>Request '+esc(r.status)+'.</p><p><a href="/">Return to Sign In</a></p>');return;}
+     card(details+'<p>Choose a decision. Approval grants access to Practitioner Headquarters only.</p><div class="cw-grid"><button class="cw-btn cw-primary" data-hq-decision="approve">Approve Access</button><button class="cw-btn" data-hq-decision="decline">Decline Access</button></div><p role="status" id="hoa-decision-status"></p>');
+     login.querySelectorAll('[data-hq-decision]').forEach(b=>b.addEventListener('click',async()=>{
+       if(!window.confirm(b.dataset.hqDecision==='approve'?'Approve this practitioner?':'Decline this request?'))return;
+       const buttons=login.querySelectorAll('[data-hq-decision]');buttons.forEach(x=>x.disabled=true);
+       try{
+         const done=await approvalCall(b.dataset.hqDecision,{token:reviewToken});
+         card(details+'<p><strong>Request '+esc(done.status)+'.</strong></p><p>'+ (done.emailed?'The applicant notification was accepted for delivery.':'The decision was saved, but the applicant notification was not confirmed. Contact them directly.')+'</p><p><a href="/">Return to Sign In</a></p>');
+         history.replaceState(null,'',location.pathname);
+       }catch(e){document.getElementById('hoa-decision-status').textContent=e.message;buttons.forEach(x=>x.disabled=false);}
+     }));
+   }catch(e){card('<p role="alert">'+esc(e.message)+'</p><p><a href="/">Return to Sign In</a></p>');}
+ }
+ document.addEventListener('click',async e=>{if(e.target.closest('[data-hq-approval="cancel"]')){approvalUser=null;await db.auth.signOut({scope:'local'});lockView();}});
  async function signIn(formElement){
    if(!db||loading)return;
    const data=new FormData(formElement);const email=String(data.get('email')||'').trim(),password=String(data.get('password')||'');
@@ -1549,6 +1603,7 @@ assignment();render();window.addEventListener('hashchange',crystalRoute);crystal
     try{db=window.supabase.createClient(HOA_URL,HOA_PUBLIC_KEY,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});}
     catch{lockView('Connection configuration is invalid.');return;}
     db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'&&ready){clearData();loading=false;lockView('Please sign in again.');if(login){location.hash='home';location.reload();}}});
+    if(reviewToken&&login){showApprovalReview();return;}
     lockView();
  }
  window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue='';}});
@@ -1675,7 +1730,7 @@ assignment();render();window.addEventListener('hashchange',crystalRoute);crystal
  if(a==='record'){const r=sessions.find(s=>s.id===id);if(!r)return;detail=id;selected=r.client;setView('record');}else if(a==='start'){if(!getClient(selected)||isDdb(selected))return;if(active){selected=active.client;setView('active');}else{draft=null;setView('start')}}else if(a==='cancel'){setView(active?'active':selected?'profile':'list')}else if(a==='new'){selected=0;query='';setView('new')}else if(a==='pause'&&active&&!active.paused){active.paused=true;active.pauseStamp=Date.now();markDirty();render()}else if(a==='resume'&&active?.paused){active.breaks+=Math.floor((Date.now()-active.pauseStamp)/1000);active.paused=false;markDirty();render()}else if(a==='close-session'){setView('closing')}else if(a==='print'){window.print()}else if(['list','ddb','profile','history','alignment','active'].includes(a)){if(a==='active'&&active)selected=active.client;if(a==='list'||a==='ddb'){query='';selected=0;}setView(a)}});
  document.addEventListener('input',e=>{if(!ready)return;if(e.target.id==='cw-search'){query=e.target.value;document.getElementById('cw-client-list').innerHTML=clientCards()}if(e.target.hasAttribute('data-cw-range'))e.target.parentElement.querySelector('input[type=number]').value=e.target.value;if(e.target.name==='liveNotes'&&active){active.liveNotes=e.target.value;markDirty();}});
  document.addEventListener('change',e=>{if(!ready)return;if(e.target.id==='cw-record-filter'){filter=e.target.value;render()}if(e.target.name?.startsWith('score')){let r=e.target.parentElement.parentElement.querySelector('input[type=range]');if(r)r.value=Math.min(100,Number(e.target.value||0));}});
- document.addEventListener('submit',e=>{let a=e.target.dataset.cwForm;if(!a)return;e.preventDefault();if(a==='signin'){signIn(e.target);return;}if(a==='register'){registerAccount(e.target);return;}if(!ready)return;let d=Object.fromEntries(new FormData(e.target));if(a==='appointment'){saveAppointment(d);return;}if(a==='profile'){if(!d.birth?.trim()){e.target.elements.birth.focus();return;}if(!selected){selected=Date.now();clients.push({id:selected,...d})}else Object.assign(getClient(selected),d);markDirty();setView('profile')}else if(a==='begin'){if(active||!getClient(selected)||isDdb(selected))return;active={...d,appointmentId:draft?.appointmentId||null,client:selected,start:new Date().toISOString(),stamp:Date.now(),before:getScores(d),findings:[],breaks:0,paused:false};markDirty();setView('active')}else if(a==='finding'){if(!active||!d.finding.trim())return;active.findings.push({...d,time:new Date().toISOString()});markDirty();render()}else if(a==='finish'){if(!active)return;let end=new Date().toISOString(),breaks=active.breaks+(active.paused?Math.floor((Date.now()-active.pauseStamp)/1000):0);let s={...active,...d,id:Date.now(),end,breaks,seconds:Math.max(0,elapsed()-breaks),after:getScores(d)};sessions.unshift(s);if(active.appointmentId)personal.appointments=appointments().filter(a=>a.id!==active.appointmentId);detail=s.id;active=null;draft=null;markDirty();setView('record')}});
+ document.addEventListener('submit',e=>{let a=e.target.dataset.cwForm;if(!a)return;e.preventDefault();if(a==='signin'){signIn(e.target);return;}if(a==='register'){registerAccount(e.target);return;}if(a==='approval-request'){if(approvalUser){const d=Object.fromEntries(new FormData(e.target));if(!String(d.fullName||'').trim()||!String(d.phone||'').trim()){window.alert('Enter your name and phone number.');return;}requestApproval(approvalUser,d);}return;}if(!ready)return;let d=Object.fromEntries(new FormData(e.target));if(a==='appointment'){saveAppointment(d);return;}if(a==='profile'){if(!d.birth?.trim()){e.target.elements.birth.focus();return;}if(!selected){selected=Date.now();clients.push({id:selected,...d})}else Object.assign(getClient(selected),d);markDirty();setView('profile')}else if(a==='begin'){if(active||!getClient(selected)||isDdb(selected))return;active={...d,appointmentId:draft?.appointmentId||null,client:selected,start:new Date().toISOString(),stamp:Date.now(),before:getScores(d),findings:[],breaks:0,paused:false};markDirty();setView('active')}else if(a==='finding'){if(!active||!d.finding.trim())return;active.findings.push({...d,time:new Date().toISOString()});markDirty();render()}else if(a==='finish'){if(!active)return;let end=new Date().toISOString(),breaks=active.breaks+(active.paused?Math.floor((Date.now()-active.pauseStamp)/1000):0);let s={...active,...d,id:Date.now(),end,breaks,seconds:Math.max(0,elapsed()-breaks),after:getScores(d)};sessions.unshift(s);if(active.appointmentId)personal.appointments=appointments().filter(a=>a.id!==active.appointmentId);detail=s.id;active=null;draft=null;markDirty();setView('record')}});
  setInterval(updateClock,1000);initLive();
 })();
 </script></body></html>
